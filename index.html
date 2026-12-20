@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Feuerkeil</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'unsafe-inline';style-src 'unsafe-inline'">
+<meta name="theme-color" content="#FFFFFF"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Feuerkeil">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:#FFFFFF;color:#26313D;font:17px/1.45 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:100%;max-width:360px}img{width:72px;height:72px;display:block;margin-left:-8px}h1{color:#2C3B4B;font-size:32px;margin:8px 0 20px}h1 i{font-style:normal;color:#6F4449}
+label{display:block;margin-bottom:6px}input{width:100%;font:inherit;font-size:18px;padding:13px 12px;border:1px solid #5D6670;border-radius:4px;background:#FFFFFF;color:#26313D}
+button{width:100%;min-height:50px;margin-top:12px;border:0;border-radius:4px;background:#2C3B4B;color:#FFFFFF;font:inherit;font-weight:600}button.z{background:none;color:#2C3B4B;font-weight:400;text-decoration:underline}
+:focus-visible{outline:3px solid #8A8659;outline-offset:2px}progress{width:100%;height:10px;accent-color:#2C3B4B}ol{padding-left:22px;margin:0 0 8px}li{margin:8px 0}#m{min-height:26px;margin:12px 0}[hidden]{display:none!important}</style></head>
+<body><main><img src="icon-192.png" alt=""><h1>Feuer<i>k</i>e<i>i</i>l</h1>
+<section id="ios" hidden><ol><li>Auf das Menü neben der Adresse tippen, dann <b>Teilen</b>.</li><li><b>Zum Home-Bildschirm</b> wählen (bei Bedarf „Mehr anzeigen“).</li><li>Feuerkeil dort öffnen und das Passwort eingeben.</li></ol><button class="z" id="hier">Trotzdem hier öffnen</button></section>
+<form id="f" hidden><label for="p">Passwort</label><input id="p" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required><button>Öffnen</button></form>
+<section id="l" hidden><progress id="b" max="1" value="0" aria-label="Fortschritt"></progress></section><p id="m" role="status"></p><button id="w" hidden>Weiter laden</button></main>
+<script>
+const $=i=>document.getElementById(i),zeig=i=>{for(const x of['ios','f','l','w'])$(x).hidden=x!==i},sag=t=>$('m').textContent=t;
+// Schlüssel bleibt im Gerät, nicht auslesbar
+const db=(art,wert)=>new Promise((ok,nein)=>{const o=indexedDB.open('feuerkeil',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=()=>nein(o.error);o.onsuccess=()=>{const t=o.result.transaction('s',art==='get'?'readonly':'readwrite'),r=art==='get'?t.objectStore('s').get('k'):t.objectStore('s').put(wert,'k');t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=()=>nein(t.error)}});
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function schluessel(v,p){return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(v.salz),iterations:v.it},await crypto.subtle.importKey('raw',new TextEncoder().encode(p.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt'])}
+const auf=(k,d)=>crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},k,d.slice(12));
+async function hol(n,gr){for(let i=0;;i++)try{const a=new AbortController(),t=setTimeout(()=>a.abort(),180000);try{const r=await fetch(n,{signal:a.signal});if(!r.ok)throw Error('Netz');const d=await r.arrayBuffer();if(d.byteLength!==gr)throw Error('Netz');return d}finally{clearTimeout(t)}}catch(e){if(i>=3)throw Error('Netz');await new Promise(r=>setTimeout(r,1500*(i+1)))}}
+const holV=async()=>{const r=await fetch('version.json',{cache:'no-store'});if(!r.ok)throw Error('Netz');return r.json()};
+async function laden(k,v){zeig('l');let wl=null;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ try{try{navigator.storage.persist()}catch(e){}
+  sag('App wird geladen …');const html=await auf(k,await hol(...v.app));await db('put',k);
+  const off=await caches.open('feuerkeil-offline'),da=new Set((await off.keys()).map(r=>new URL(r.url).pathname)),basis=new URL('kachel/',location.href).pathname,alt=new Set(JSON.parse(localStorage.getItem('feuerkeil-pakete')||'[]')),hab=da.size>=(+localStorage.getItem('feuerkeil-n')||0)?alt:new Set();
+  const ges=v.pakete.reduce((s,p)=>s+p[1],0);let g=0,n=0;const stand=()=>{$('b').value=g/ges;sag(`Karten: ${Math.round(g/1e6)} von ${Math.round(ges/1e6)} MB. App offen lassen.`)};stand();
+  for(const p of v.pakete){if(!hab.has(p[0])){const d=await auf(k,await hol(...p)),L=new DataView(d).getUint32(0),I=JSON.parse(new TextDecoder().decode(new Uint8Array(d,4,L)));let o=4+L;
+    for(const[f,l]of I){const u=new Uint8Array(d,o,l);await off.put(basis+f,new Response(u.slice(),{headers:{'Content-Type':u[0]===255?'image/jpeg':'image/png'}}));o+=l;n++}
+    hab.add(p[0]);localStorage.setItem('feuerkeil-pakete',JSON.stringify([...hab]));localStorage.setItem('feuerkeil-n',(await off.keys()).length)}g+=p[1];stand()}
+  await(await caches.open('feuerkeil-inhalt')).put('app',new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+  localStorage.setItem('feuerkeil-karten',v.karten);localStorage.setItem('feuerkeil-v',v.v);await navigator.serviceWorker.ready;sag('Fertig. Feuerkeil geht jetzt ohne Netz.');setTimeout(()=>location.replace('./'),900)}
+ catch(e){if(e&&e.name==='OperationError')throw e;sag(e&&e.message==='Netz'?'Verbindung unterbrochen. Geladenes bleibt erhalten.':'Laden nicht möglich: '+(e&&e.message||e));zeig('w');$('w').onclick=()=>laden(k,v).catch(()=>location.reload())}
+ finally{try{wl&&wl.release()}catch(e){}}}
+$('f').onsubmit=async e=>{e.preventDefault();sag('Einen Moment …');let v;try{v=await holV()}catch(x){return sag('Keine Verbindung.')}
+ try{await laden(await schluessel(v,$('p').value),v)}catch(x){zeig('f');sag('Passwort falsch.');$('p').select()}};
+(async()=>{if(!('serviceWorker'in navigator)||!window.caches||!window.crypto||!crypto.subtle)return sag('Bitte in Safari oder Chrome öffnen, nicht im privaten Modus.');
+ try{await navigator.serviceWorker.register('sw.js')}catch(e){return sag('Bitte in Safari oder Chrome öffnen, nicht im privaten Modus.')}
+ const app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ let k=null;try{k=await db('get')}catch(e){}
+ if(k)try{return await laden(k,await holV())}catch(e){}
+ if(ios&&!app){zeig('ios');$('hier').onclick=()=>zeig('f')}else zeig('f')})();
+</script></body></html>
